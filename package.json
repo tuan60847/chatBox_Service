@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "@nestjs/mapped-types": "*",
+    "@prisma/client": "6"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "10",
+    "prisma": "6"
+  }
+}

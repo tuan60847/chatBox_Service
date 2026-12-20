@@ -1,0 +1,354 @@
+// ============================================================
+// ChatApp - Prisma Schema
+// Flutter + NestJS + MySQL + Prisma 6
+// Chat cá nhân, chat nhóm, Teams, tệp đính kèm và cuộc gọi
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------------------------------------
+// ENUMS
+// ------------------------------------------------------------
+
+enum TeamRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum TeamInviteStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum ConversationType {
+  PRIVATE
+  GROUP
+  TEAM
+}
+
+enum ConversationRole {
+  ADMIN
+  MEMBER
+}
+
+enum MessageType {
+  TEXT
+  ATTACHMENT
+  SYSTEM
+}
+
+enum AttachmentType {
+  IMAGE
+  VIDEO
+  AUDIO
+  FILE
+}
+
+enum CallType {
+  AUDIO
+  VIDEO
+}
+
+enum CallStatus {
+  RINGING
+  ONGOING
+  ENDED
+  MISSED
+  REJECTED
+  CANCELLED
+}
+
+enum CallProvider {
+  WEBRTC
+  LIVEKIT
+  MEDIASOUP
+}
+
+enum ParticipantStatus {
+  INVITED
+  RINGING
+  ACCEPTED
+  DECLINED
+  JOINED
+  LEFT
+  MISSED
+}
+
+enum CallEventType {
+  CALL_STARTED
+  CALL_ACCEPTED
+  CALL_REJECTED
+  CALL_JOINED
+  CALL_LEFT
+  CALL_ENDED
+  CALL_MISSED
+  CALL_CANCELLED
+}
+
+// ------------------------------------------------------------
+// USERS
+// Tài khoản chỉ gồm username, fullName và passwordHash
+// ------------------------------------------------------------
+
+model User {
+  id           Int      @id @default(autoincrement()) @db.UnsignedInt
+  username     String   @unique @db.VarChar(100)
+  fullName     String   @db.VarChar(255)
+  passwordHash String   @db.VarChar(255)
+  createdAt    DateTime @default(now()) @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @db.DateTime(3)
+
+  ownedTeams                Team[]               @relation("TeamOwner")
+  teamMemberships           TeamMember[]
+  sentTeamInvites           TeamInvite[]         @relation("InviteSender")
+  receivedTeamInvites       TeamInvite[]         @relation("InviteReceiver")
+  createdConversations      Conversation[]       @relation("ConversationCreator")
+  conversationMemberships   ConversationMember[]
+  sentMessages              Message[]            @relation("MessageSender")
+  messageReads              MessageRead[]
+  startedCalls              Call[]               @relation("CallCaller")
+  callParticipations        CallParticipant[]
+  callEvents                CallEvent[]          @relation("CallEventActor")
+
+  @@map("users")
+}
+
+// ------------------------------------------------------------
+// TEAMS
+// ------------------------------------------------------------
+
+model Team {
+  id          Int      @id @default(autoincrement()) @db.UnsignedInt
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  avatar      String?  @db.VarChar(500)
+  ownerId     Int @db.UnsignedInt
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @db.DateTime(3)
+
+  owner        User         @relation("TeamOwner", fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  members      TeamMember[]
+  invites      TeamInvite[]
+  conversation Conversation?
+
+  @@index([ownerId])
+  @@map("teams")
+}
+
+model TeamMember {
+  teamId   Int @db.UnsignedInt
+  userId   Int @db.UnsignedInt
+  role     TeamRole @default(MEMBER)
+  joinedAt DateTime @default(now()) @db.DateTime(3)
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([teamId, userId])
+  @@index([userId])
+  @@map("team_members")
+}
+
+model TeamInvite {
+  id             BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  teamId         Int @db.UnsignedInt
+  inviterId      Int @db.UnsignedInt
+  inviteeUserId  Int? @db.UnsignedInt
+  inviteeUsername String? @db.VarChar(100)
+  tokenHash      String? @db.VarChar(255)
+  status         TeamInviteStatus @default(PENDING)
+  expiresAt      DateTime? @db.DateTime(3)
+  acceptedAt     DateTime? @db.DateTime(3)
+  createdAt      DateTime         @default(now()) @db.DateTime(3)
+
+  team     Team  @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  inviter  User  @relation("InviteSender", fields: [inviterId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  invitee  User? @relation("InviteReceiver", fields: [inviteeUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([status])
+  @@index([inviteeUsername])
+  @@index([inviteeUserId])
+  @@map("team_invites")
+}
+
+// ------------------------------------------------------------
+// CONVERSATIONS
+// PRIVATE: chat 1-1, GROUP: nhóm riêng, TEAM: chat của Team
+// ------------------------------------------------------------
+
+model Conversation {
+  id        BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  type      ConversationType
+  name      String?          @db.VarChar(255)
+  avatar    String?          @db.VarChar(500)
+  teamId    Int?             @unique @db.UnsignedInt
+  createdBy Int @db.UnsignedInt
+  createdAt DateTime         @default(now()) @db.DateTime(3)
+  updatedAt DateTime         @updatedAt @db.DateTime(3)
+
+  team    Team?                @relation(fields: [teamId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  creator User                 @relation("ConversationCreator", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  members ConversationMember[]
+  messages Message[]
+  calls   Call[]
+
+  @@index([type])
+  @@index([createdBy])
+  @@map("conversations")
+}
+
+model ConversationMember {
+  conversationId BigInt @db.UnsignedBigInt
+  userId         Int @db.UnsignedInt
+  role           ConversationRole @default(MEMBER)
+  joinedAt       DateTime         @default(now()) @db.DateTime(3)
+  lastReadAt     DateTime? @db.DateTime(3)
+  isMuted        Boolean          @default(false)
+  isArchived     Boolean          @default(false)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_members")
+}
+
+// ------------------------------------------------------------
+// MESSAGES
+// ------------------------------------------------------------
+
+model Message {
+  id             BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  conversationId BigInt @db.UnsignedBigInt
+  senderId       Int? @db.UnsignedInt
+  messageType    MessageType @default(TEXT)
+  content        String?     @db.Text
+  replyToId      BigInt? @db.UnsignedBigInt
+  isEdited       Boolean     @default(false)
+  editedAt       DateTime? @db.DateTime(3)
+  isDeleted      Boolean     @default(false)
+  deletedAt      DateTime? @db.DateTime(3)
+  createdAt      DateTime    @default(now()) @db.DateTime(3)
+  updatedAt      DateTime    @updatedAt @db.DateTime(3)
+
+  conversation Conversation       @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  sender       User?              @relation("MessageSender", fields: [senderId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  replyTo      Message?            @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  replies      Message[]           @relation("MessageReplies")
+  reads        MessageRead[]
+  attachments  MessageAttachment[]
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+  @@index([replyToId])
+  @@map("messages")
+}
+
+model MessageRead {
+  messageId BigInt @db.UnsignedBigInt
+  userId    Int @db.UnsignedInt
+  readAt    DateTime @default(now()) @db.DateTime(3)
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([messageId, userId])
+  @@index([userId])
+  @@map("message_reads")
+}
+
+model MessageAttachment {
+  id              BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  messageId       BigInt @db.UnsignedBigInt
+  type            AttachmentType
+  fileName        String @db.VarChar(255)
+  fileUrl         String @db.VarChar(1000)
+  publicId        String? @db.VarChar(500)
+  mimeType        String? @db.VarChar(150)
+  format          String?        @db.VarChar(50)
+  fileSize        BigInt? @db.UnsignedBigInt
+  thumbnailUrl    String? @db.VarChar(1000)
+  width           Int?           @db.UnsignedInt
+  height          Int?           @db.UnsignedInt
+  durationSeconds Int? @db.UnsignedInt
+  createdAt       DateTime       @default(now()) @db.DateTime(3)
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([messageId])
+  @@map("message_attachments")
+}
+
+// ------------------------------------------------------------
+// AUDIO / VIDEO CALLS
+// ------------------------------------------------------------
+
+model Call {
+  id               BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  conversationId   BigInt @db.UnsignedBigInt
+  callerId         Int @db.UnsignedInt
+  type             CallType
+  status           CallStatus   @default(RINGING)
+  provider         CallProvider @default(WEBRTC)
+  roomKey          String       @unique @db.VarChar(255)
+  providerRoomId   String? @db.VarChar(255)
+  startedAt        DateTime     @default(now()) @db.DateTime(3)
+  answeredAt       DateTime? @db.DateTime(3)
+  endedAt          DateTime? @db.DateTime(3)
+  durationSeconds  Int          @default(0) @db.UnsignedInt
+
+  conversation Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  caller       User              @relation("CallCaller", fields: [callerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  participants CallParticipant[]
+  events       CallEvent[]
+
+  @@index([conversationId])
+  @@index([status])
+  @@index([startedAt])
+  @@map("calls")
+}
+
+model CallParticipant {
+  callId     BigInt @db.UnsignedBigInt
+  userId     Int @db.UnsignedInt
+  status     ParticipantStatus @default(INVITED)
+  invitedAt  DateTime          @default(now()) @db.DateTime(3)
+  answeredAt DateTime? @db.DateTime(3)
+  joinedAt   DateTime? @db.DateTime(3)
+  leftAt     DateTime? @db.DateTime(3)
+
+  call Call @relation(fields: [callId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([callId, userId])
+  @@index([userId])
+  @@map("call_participants")
+}
+
+model CallEvent {
+  id        BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  callId    BigInt @db.UnsignedBigInt
+  actorId   Int? @db.UnsignedInt
+  eventType CallEventType
+  metadata  Json?
+  createdAt DateTime       @default(now()) @db.DateTime(3)
+
+  call  Call  @relation(fields: [callId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  actor User? @relation("CallEventActor", fields: [actorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([callId])
+  @@index([actorId])
+  @@map("call_events")
+}
