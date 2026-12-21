@@ -1,0 +1,12 @@
+import { TeamInvitesService } from '../services/team-invites.service';
+import { CreateTeamInviteDto } from '../dto/create-team-invites.dto';
+import { UpdateTeamInviteDto } from '../dto/update-team-invites.dto';
+export declare class TeamInvitesController {
+    private readonly service;
+    constructor(service: TeamInvitesService);
+    create(dto: CreateTeamInviteDto): Promise<any>;
+    findAll(): Promise<any>;
+    findOne(id: string): Promise<any>;
+    update(id: string, dto: UpdateTeamInviteDto): Promise<any>;
+    remove(id: string): Promise<any>;
+}

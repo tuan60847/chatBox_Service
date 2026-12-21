@@ -1,248 +1,210 @@
-# ChatApp Backend
+# Team Chat API
 
-<p align="center">
-  <img src="https://nestjs.com/img/logo-small.svg" width="100" alt="NestJS Logo" />
-</p>
+Backend REST API cho ứng dụng làm việc nhóm: **team, nhắn tin, gọi audio/video**. Xây dựng với **NestJS + Prisma ORM + JWT Authentication**.
 
-<p align="center">
-  A real-time messaging backend built with NestJS, TypeScript, MySQL, and Prisma.
-</p>
+---
 
-<p align="center">
-  <img src="https://img.shields.io/badge/NestJS-Framework-E0234E?logo=nestjs" alt="NestJS" />
-  <img src="https://img.shields.io/badge/TypeScript-Language-3178C6?logo=typescript" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/MySQL-Database-4479A1?logo=mysql" alt="MySQL" />
-  <img src="https://img.shields.io/badge/Prisma-ORM-2D3748?logo=prisma" alt="Prisma" />
-  <img src="https://img.shields.io/badge/Socket.IO-Realtime-010101?logo=socket.io" alt="Socket.IO" />
-</p>
+## Tech Stack
 
-## Description
+| Công nghệ | Version | Mục đích |
+|-----------|---------|---------|
+| NestJS | ^10 | Framework chính |
+| Prisma | ^5 | ORM |
+| MySQL | 8+ / 9 | Database |
+| JWT (Passport) | ^10 | Authentication |
+| Swagger | ^7 | API Documentation |
+| class-validator | ^0.14 | DTO Validation |
+| bcrypt | ^5 | Password hashing |
+| Jest + Supertest | ^29 | Testing |
 
-ChatApp Backend is the server-side application for a modern messaging platform developed with NestJS. It provides APIs and real-time communication services for a Flutter-based mobile application.
+---
 
-The system is designed to support personal messaging, group conversations, team collaboration, multimedia sharing, and audio and video calls.
+## Cấu trúc dự án (đề xuất)
 
-The backend uses MySQL for data storage and Prisma ORM for database management. Socket.IO handles real-time messaging and communication events, while Cloudinary provides media file storage. WebRTC is used for audio and video communication.
-
-## Main Features
-
-- **Authentication:** User registration, login, and secure password hashing.
-- **User Management:** Manage user accounts and user information.
-- **Personal Chat:** One-to-one conversations between users.
-- **Group Chat:** Create and manage group conversations.
-- **Team Management:** Create teams, invite members, and manage team membership.
-- **Messaging:** Send, edit, delete, and reply to messages.
-- **Read Receipts:** Track message read status.
-- **File Sharing:** Share images, videos, audio, and documents.
-- **Real-time Communication:** Instant messaging using Socket.IO.
-- **Audio and Video Calls:** Support individual and group calls.
-- **Media Storage:** Upload and manage multimedia files using Cloudinary.
-
-## Technology Stack
-
-| Technology | Purpose |
-|---|---|
-| NestJS | Backend framework |
-| TypeScript | Programming language |
-| MySQL | Relational database |
-| Prisma ORM | Database access and management |
-| JWT | Authentication |
-| bcrypt | Password hashing |
-| Socket.IO | Real-time communication |
-| Cloudinary | Media storage |
-| WebRTC | Audio and video communication |
-| Yarn | Package management |
-
-## Project Structure
-
-```text
-ChatAppService/
+```
 ├── prisma/
-│   ├── schema.prisma
-│   └── seed.ts
-│
+│   ├── schema.prisma          # 12 models, 11 enums
+│   └── seed.ts                # Tạo tài khoản mặc định
 ├── src/
-│   ├── auth/
-│   ├── users/
-│   ├── teams/
-│   ├── conversations/
-│   ├── messages/
-│   ├── uploads/
-│   ├── calls/
-│   ├── notifications/
-│   ├── prisma/
-│   ├── chat/
+│   ├── main.ts
 │   ├── app.module.ts
-│   └── main.ts
-│
-├── .env
+│   ├── prisma/                # Global Prisma module
+│   ├── common/                # Shared decorators
+│   ├── kernel/common/         # SearchRequest base class
+│   ├── auth/
+│   ├── user/
+│   ├── team/                  # Team + TeamMember
+│   ├── team-invite/
+│   ├── conversation/          # Conversation + ConversationMember
+│   ├── message/               # Message + MessageRead + MessageAttachment
+│   └── call/                  # Call + CallParticipant + CallEvent
+├── test/
+├── docs/API.md
 ├── .env.example
-├── package.json
-├── yarn.lock
 └── README.md
 ```
 
-## Database
+Mỗi module gồm: `__test__/`, `controllers/`, `services/`, `dto/`, `{module}.module.ts`.
 
-The application uses MySQL with Prisma ORM.
+---
 
-The database contains the following main models:
-
-- User
-- Team
-- TeamMember
-- TeamInvite
-- Conversation
-- ConversationMember
-- Message
-- MessageRead
-- MessageAttachment
-- Call
-- CallParticipant
-- CallEvent
-
-## Project Setup
-
-### 1. Requirements
-
-Make sure the following tools are installed:
-
-- Node.js 20 or later
-- Yarn 1.x
-- MySQL
-- Git
-
-### 2. Clone the Repository
-
-```bash
-git clone YOUR_REPOSITORY_URL
-cd ChatAppService
-```
-
-### 3. Install Dependencies
+## Cài đặt & Khởi chạy
 
 ```bash
 yarn install
-```
-
-### 4. Configure Environment Variables
-
-Create your `.env` file:
-
-```bash
 cp .env.example .env
 ```
 
-Configure the database connection:
+File `.env`:
 
-```env
-DATABASE_URL="mysql://root:YOUR_PASSWORD@localhost:3306/chat_app"
-
-SEED_ADMIN_PASSWORD="YourSecurePassword"
+```
+DATABASE_URL="mysql://root:yourpassword@localhost:3306/teamchat"
+JWT_SECRET="your-secret-key-min-32-chars"
+JWT_EXPIRES_IN="7d"
+PORT=3000
 ```
 
-Update the database credentials according to your MySQL configuration.
-
-### 5. Initialize Prisma
-
-Generate Prisma Client:
-
 ```bash
+mysql -u root -p -e "CREATE DATABASE teamchat CHARACTER SET utf8mb4;"
 yarn prisma generate
-```
-
-If the MySQL tables have already been created, synchronize the Prisma schema with the existing database when necessary:
-
-```bash
-yarn prisma db pull
-```
-
-### 6. Seed Initial Data
-
-Run the seed script to create the default administrator account:
-
-```bash
-yarn prisma db seed
-```
-
-Development default account:
-
-```text
-Username: admin
-Password: Admin@123
-```
-
-Change the default password before using the application in production.
-
-## Running the Application
-
-```bash
-# Development
-yarn start
-
-# Watch mode
+yarn prisma db push                     # development
+# hoặc: yarn prisma migrate dev --name init
+yarn prisma:seed
 yarn start:dev
-
-# Production build
-yarn build
-
-# Production mode
-yarn start:prod
 ```
+
+> ⚠️ Dùng **database mới**. Chạy `db push` lên database của schema cũ có thể làm mất bảng và dữ liệu.
+
+Tài khoản seed (model `User` không có `email`):
+
+| Field | Value |
+|-------|-------|
+| username | `admin` |
+| fullName | `Administrator` |
+| password | `adminadmin` (chỉ dùng khi dev, lưu dạng bcrypt hash) |
+
+| URL | Mô tả |
+|-----|-------|
+| `http://localhost:3000` | API Base |
+| `http://localhost:3000/docs` | Swagger UI |
+| `http://localhost:3000/docs-json` | OpenAPI JSON |
+
+---
+
+## Authentication Flow
+
+```
+1. POST /auth/register  hoặc  yarn prisma:seed
+2. POST /auth/login (username + password)  →  access_token
+3. Header: Authorization: Bearer <token>
+4. GET /auth/profile
+```
+
+---
+
+## Database Schema
+
+### Quan hệ (logic)
+
+```
+User ──< Team (ownerId)
+Team ──< TeamMember >── User
+Team ──< TeamInvite                  (inviterId, inviteeUserId → User)
+Team ──0..1── Conversation           (teamId unique)
+
+Conversation ──< ConversationMember >── User
+Conversation ──< Message             (senderId → User, replyToId → Message)
+Message ──< MessageRead >── User
+Message ──< MessageAttachment
+
+Conversation ──< Call                (callerId → User)
+Call ──< CallParticipant >── User
+Call ──< CallEvent                   (actorId → User)
+```
+
+### Models
+
+| Model | Bảng | Khóa chính | Ghi chú |
+|-------|------|-----------|---------|
+| User | `users` | `id` Int | `username` unique |
+| Team | `teams` | `id` Int | có `ownerId` |
+| TeamMember | `team_members` | `teamId, userId` | role mặc định `MEMBER` |
+| TeamInvite | `team_invites` | `id` BigInt | mời theo userId hoặc username; có `tokenHash`, `expiresAt` |
+| Conversation | `conversations` | `id` BigInt | `PRIVATE` / `GROUP` / `TEAM` |
+| ConversationMember | `conversation_members` | `conversationId, userId` | `lastReadAt`, `isMuted`, `isArchived` |
+| Message | `messages` | `id` BigInt | reply, sửa, xóa mềm (`isDeleted`) |
+| MessageRead | `message_reads` | `messageId, userId` | trạng thái đã đọc |
+| MessageAttachment | `message_attachments` | `id` BigInt | ảnh, video, audio, file |
+| Call | `calls` | `id` BigInt | `roomKey` unique |
+| CallParticipant | `call_participants` | `callId, userId` | trạng thái từng người |
+| CallEvent | `call_events` | `id` BigInt | lịch sử sự kiện cuộc gọi |
+
+### Enums
+
+| Enum | Giá trị |
+|------|---------|
+| TeamRole | OWNER, ADMIN, MEMBER |
+| TeamInviteStatus | PENDING, ACCEPTED, REJECTED, EXPIRED, CANCELLED |
+| ConversationType | PRIVATE, GROUP, TEAM |
+| ConversationRole | ADMIN, MEMBER |
+| MessageType | TEXT, ATTACHMENT, SYSTEM |
+| AttachmentType | IMAGE, VIDEO, AUDIO, FILE |
+| CallType | AUDIO, VIDEO |
+| CallStatus | RINGING, ONGOING, ENDED, MISSED, REJECTED, CANCELLED |
+| CallProvider | WEBRTC, LIVEKIT, MEDIASOUP |
+| ParticipantStatus | INVITED, RINGING, ACCEPTED, DECLINED, JOINED, LEFT, MISSED |
+| CallEventType | CALL_STARTED, CALL_ACCEPTED, CALL_REJECTED, CALL_JOINED, CALL_LEFT, CALL_ENDED, CALL_MISSED, CALL_CANCELLED |
+
+### Lưu ý khi code
+
+- **Không có `@relation`**: Prisma không `include` được quan hệ và không tạo foreign key. Service phải tự query, kiểm tra tồn tại và xóa dữ liệu liên quan (nên dùng `$transaction`).
+- **BigInt**: `JSON.stringify` sẽ báo lỗi. Cần chuyển sang string trong response, và parse `BigInt` ở params.
+- **Chat riêng**: schema không chặn việc tạo 2 conversation `PRIVATE` cho cùng một cặp user, service phải kiểm tra.
+- **Phân quyền**: kiểm tra user là thành viên trước khi đọc/gửi tin nhắn hoặc tham gia cuộc gọi.
+
+---
+
+## API Endpoints (đề xuất)
+
+| Module | Endpoint | Mô tả |
+|--------|----------|-------|
+| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/profile` | Xác thực |
+| User | `GET /user/search`, `PATCH /user/:id` | Tìm và cập nhật user |
+| Team | `GET/POST /team`, `GET/PATCH/DELETE /team/:id` | Quản lý team |
+| Team | `GET /team/:id/members`, `PATCH/DELETE /team/:id/members/:userId` | Thành viên, role |
+| TeamInvite | `POST /team/:id/invites`, `POST /team-invite/:id/accept`, `POST /team-invite/:id/reject` | Lời mời |
+| Conversation | `GET/POST /conversation`, `GET/PATCH /conversation/:id` | Cuộc trò chuyện |
+| Message | `GET/POST /conversation/:id/messages` | Lịch sử, gửi tin |
+| Message | `PATCH/DELETE /message/:id`, `POST /message/:id/read` | Sửa, xóa, đã đọc |
+| Call | `POST /conversation/:id/calls`, `GET /call/:id` | Bắt đầu, xem cuộc gọi |
+| Call | `POST /call/:id/join`, `POST /call/:id/leave`, `POST /call/:id/end` | Điều khiển cuộc gọi |
+
+Danh sách dùng `page`, `limit` (mặc định 10, tối đa 100), `sort`, `sortBy`. Response:
+
+```json
+{ "data": [], "total": 0, "page": 1, "limit": 10, "totalPages": 0 }
+```
+
+---
 
 ## Testing
 
 ```bash
-# Unit tests
-yarn test
-
-# Watch mode
+yarn test          # unit test
+yarn test:cov      # coverage
 yarn test:watch
-
-# End-to-end tests
-yarn test:e2e
-
-# Test coverage
-yarn test:cov
+yarn test:e2e      # cần DB đang chạy
 ```
 
-## Real-time Communication
+---
 
-ChatApp uses Socket.IO to support real-time messaging and communication events.
+## Prisma Commands
 
-WebRTC provides the foundation for audio and video calls. For group calling and scalable media communication, LiveKit or Mediasoup can be integrated.
-
-## Media Storage
-
-Cloudinary is used to store uploaded images, videos, audio recordings, and documents.
-
-MySQL stores file metadata and Cloudinary URLs instead of storing binary files directly in the database.
-
-## Deployment
-
-The application can be deployed to a Node.js-compatible hosting environment.
-
-Before deployment:
-
-- Configure production environment variables.
-- Set a strong administrator password.
-- Configure the production MySQL database.
-- Generate Prisma Client.
-- Build the application.
-- Configure secure media storage credentials.
-- Use HTTPS for production communication.
-
-## Future Improvements
-
-- Push notifications.
-- Online and offline user status.
-- Message reactions.
-- Message search.
-- Voice messages.
-- Advanced group permissions.
-- Scalable group video calling.
-- Improved security and performance.
-
-## License
-
-This project is developed for educational and application development purposes.
+```bash
+yarn prisma generate
+yarn prisma db push
+yarn prisma migrate dev
+yarn prisma migrate deploy
+yarn prisma studio
+yarn prisma:seed
+```
