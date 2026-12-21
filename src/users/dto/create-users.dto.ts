@@ -10,8 +10,8 @@ export class CreateUserDto {
   @IsString()
   fullName!: string;
 
-  @ApiPropertyOptional({ description: 'passwordHash' })
+  @ApiPropertyOptional({ description: 'password' })
   @IsString()
-  passwordHash!: string;
+  password!: string;
 
 }

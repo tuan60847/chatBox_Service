@@ -26,8 +26,8 @@ __decorate([
     __metadata("design:type", String)
 ], CreateUserDto.prototype, "fullName", void 0);
 __decorate([
-    (0, swagger_1.ApiPropertyOptional)({ description: 'passwordHash' }),
+    (0, swagger_1.ApiPropertyOptional)({ description: 'password' }),
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
-], CreateUserDto.prototype, "passwordHash", void 0);
+], CreateUserDto.prototype, "password", void 0);
 //# sourceMappingURL=create-users.dto.js.map
